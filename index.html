@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our Photos</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #faf7f2;
+    color: #333;
+  }
+  header { text-align: center; padding: 32px 16px 12px; }
+  h1 { margin: 0; font-weight: 600; font-size: 1.8rem; }
+  #status { text-align: center; color: #888; padding: 20px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+    padding: 12px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  .grid img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #eee;
+  }
+  #viewer {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.92);
+    align-items: center; justify-content: center;
+    z-index: 10;
+  }
+  #viewer.open { display: flex; }
+  #viewer img { max-width: 95vw; max-height: 90vh; border-radius: 6px; }
+  #viewer button {
+    position: absolute; background: none; border: none;
+    color: #fff; font-size: 2.4rem; padding: 16px; cursor: pointer;
+  }
+  #close { top: 0; right: 4px; }
+  #prev { left: 0; top: 50%; transform: translateY(-50%); }
+  #next { right: 0; top: 50%; transform: translateY(-50%); }
+</style>
+</head>
+<body>
+<header><h1>Our Photos ❤️</h1></header>
+<div id="status">Loading photos…</div>
+<div class="grid" id="grid"></div>
+
+<div id="viewer">
+  <button id="close" aria-label="Close">×</button>
+  <button id="prev" aria-label="Previous">‹</button>
+  <img id="big" alt="">
+  <button id="next" aria-label="Next">›</button>
+</div>
+
+<script>
+  // Works automatically on GitHub Pages: https://USERNAME.github.io/REPO/
+  // Any image you upload into the repo's "photos" folder shows up here.
+  // If auto-detect ever fails, fill these two in by hand:
+  let USER = "";
+  let REPO = "";
+  const FOLDER = "photos";
+
+  if (!USER || !REPO) {
+    USER = location.hostname.split(".")[0];
+    REPO = location.pathname.split("/").filter(Boolean)[0] || (USER + ".github.io");
+  }
+
+  const grid = document.getElementById("grid");
+  const status = document.getElementById("status");
+  const viewer = document.getElementById("viewer");
+  const big = document.getElementById("big");
+  let photos = [], current = 0;
+
+  fetch(`https://api.github.com/repos/${USER}/${REPO}/contents/${FOLDER}`)
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(files => {
+      photos = files
+        .filter(f => /\.(jpe?g|png|gif|webp|heic|avif)$/i.test(f.name))
+        .sort((a, b) => b.name.localeCompare(a.name)) // newest-named first
+        .map(f => `${FOLDER}/${encodeURIComponent(f.name)}`);
+      if (!photos.length) { status.textContent = "No photos yet."; return; }
+      status.remove();
+      photos.forEach((src, i) => {
+        const img = document.createElement("img");
+        img.src = src; img.loading = "lazy"; img.alt = "";
+        img.onclick = () => show(i);
+        grid.appendChild(img);
+      });
+    })
+    .catch(() => status.textContent = "Couldn't load photos. Try refreshing in a minute.");
+
+  function show(i) {
+    current = (i + photos.length) % photos.length;
+    big.src = photos[current];
+    viewer.classList.add("open");
+  }
+  document.getElementById("close").onclick = () => viewer.classList.remove("open");
+  document.getElementById("prev").onclick = e => { e.stopPropagation(); show(current - 1); };
+  document.getElementById("next").onclick = e => { e.stopPropagation(); show(current + 1); };
+  viewer.onclick = e => { if (e.target === viewer) viewer.classList.remove("open"); };
+  document.addEventListener("keydown", e => {
+    if (!viewer.classList.contains("open")) return;
+    if (e.key === "Escape") viewer.classList.remove("open");
+    if (e.key === "ArrowLeft") show(current - 1);
+    if (e.key === "ArrowRight") show(current + 1);
+  });
+  // swipe on phones
+  let x0 = null;
+  viewer.addEventListener("touchstart", e => x0 = e.touches[0].clientX);
+  viewer.addEventListener("touchend", e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    if (Math.abs(dx) > 50) show(current + (dx < 0 ? 1 : -1));
+    x0 = null;
+  });
+</script>
+</body>
+</html>
